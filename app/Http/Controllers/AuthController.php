@@ -62,7 +62,10 @@ class AuthController extends Controller
      */
     public function me()
     {
-        return response()->json(auth()->user());
+        $user = auth()->user();
+
+        // Added to the user's fields, so apps that read only those keep working
+        return response()->json([...$user->toArray(), 'role' => $user->getRoleNames()->first()]);
     }
 
     public function update(Request $request)

@@ -123,4 +123,11 @@ class PlaceEditTest extends TestCase
             ->assertJsonPath('data.photos', ['https://fotos.test/photos/a.jpg'])
             ->assertJsonPath('data.photo_items', [['id' => $photo->id, 'url' => 'https://fotos.test/photos/a.jpg']]);
     }
+
+    public function test_me_includes_the_role(): void
+    {
+        $this->actingAs($this->admin, 'api')->postJson('/api/v1/auth/me')
+            ->assertOk()->assertJsonPath('role', 'admin')->assertJsonPath('email', $this->admin->email);
+        $this->actingAs($this->user, 'api')->postJson('/api/v1/auth/me')->assertOk()->assertJsonPath('role', null);
+    }
 }
