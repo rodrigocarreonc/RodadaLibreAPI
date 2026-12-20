@@ -130,4 +130,17 @@ class PlaceEditTest extends TestCase
             ->assertOk()->assertJsonPath('role', 'admin')->assertJsonPath('email', $this->admin->email);
         $this->actingAs($this->user, 'api')->postJson('/api/v1/auth/me')->assertOk()->assertJsonPath('role', null);
     }
+
+    public function test_delete_request_saves_the_reason(): void
+    {
+        $this->actingAs($this->user, 'api')
+            ->deleteJson("/api/v1/places/{$this->place->id}", ['reason' => 'Ya no existe'])
+            ->assertStatus(202);
+
+        $this->assertSame(['reason' => 'Ya no existe'], ChangeRequest::first()->payload);
+
+        $this->actingAs($this->user, 'api')
+            ->deleteJson("/api/v1/places/{$this->place->id}", ['reason' => str_repeat('a', 501)])
+            ->assertUnprocessable();
+    }
 }

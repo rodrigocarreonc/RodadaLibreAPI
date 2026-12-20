@@ -173,8 +173,20 @@ class PlaceController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        try {
+            $data = $request->validate(['reason' => 'nullable|string|max:500'], [
+                'reason.string' => 'Reason must be text.',
+                'reason.max' => 'Reason cannot be longer than 500 characters.',
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
         $place = Place::find($id);
         $user = auth()->user();
 
@@ -208,7 +220,8 @@ class PlaceController extends Controller
             'user_id' => $user->id,
             'place_id' => $place->id,
             'action_type' => 'delete',
-            'payload' => null,
+            // Shown to the moderators in the requests list
+            'payload' => empty($data['reason']) ? null : ['reason' => $data['reason']],
         ]);
 
         return response()->json([
