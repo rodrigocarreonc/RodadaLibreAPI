@@ -32,14 +32,15 @@ class Place extends Model
 
     /**
      * Applies an update: the fields, the photos in photo_ids are added and the ones in
-     * remove_photo_ids are deleted. Photos in neither list stay as they are.
+     * remove_photo_ids are soft deleted. Photos in neither list stay as they are.
      */
     public function applyChanges(array $data): void
     {
         $this->update(collect($data)->except(['photo_ids', 'remove_photo_ids'])->toArray());
         $this->attachPhotos($data['photo_ids'] ?? []);
-        // Only this place's photos: a request may be approved after they changed
-        Photo::purge($this->photos()->whereIn('id', $data['remove_photo_ids'] ?? [])->get());
+        // Soft deleted, keeping the file and the place, so a removal by mistake can be restored.
+        // Only this place's photos: a request may be approved after they changed.
+        $this->photos()->whereIn('id', $data['remove_photo_ids'] ?? [])->delete();
     }
 
     public function attachPhotos(array $photoIds): void
@@ -72,7 +73,7 @@ class Place extends Model
 
             'photo_ids' => 'nullable|array',
             // Only the user's own new photos, or ones the place already has: nobody can take another's photo
-            'photo_ids.*' => Rule::exists('photos', 'id')->where(
+            'photo_ids.*' => Rule::exists('photos', 'id')->withoutTrashed()->where(
                 fn ($query) => $query->where(fn ($query) => $query->whereNull('place_id')->where('user_id', auth()->id()))
                     ->when($placeId, fn ($query) => $query->orWhere('place_id', $placeId))
             ),
@@ -80,7 +81,7 @@ class Place extends Model
 
         if ($placeId) {
             $rules['remove_photo_ids'] = 'nullable|array';
-            $rules['remove_photo_ids.*'] = Rule::exists('photos', 'id')->where('place_id', $placeId);
+            $rules['remove_photo_ids.*'] = Rule::exists('photos', 'id')->withoutTrashed()->where('place_id', $placeId);
         }
 
         return $rules;

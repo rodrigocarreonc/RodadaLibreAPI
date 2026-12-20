@@ -4,10 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
 class Photo extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'photos';
 
     protected $fillable = ['url_source', 'status', 'place_id', 'user_id'];
@@ -25,12 +28,12 @@ class Photo extends Model
         return Attribute::get(fn (string $path) => Storage::disk('r2')->url($path));
     }
 
-    /** Deletes the photos and their files in R2. */
+    /** Deletes the photos for good, with their files in R2. Only for photos that were never public. */
     public static function purge($photos): void
     {
         foreach ($photos as $photo) {
             Storage::disk('r2')->delete($photo->getRawOriginal('url_source'));
-            $photo->delete();
+            $photo->forceDelete();
         }
     }
 

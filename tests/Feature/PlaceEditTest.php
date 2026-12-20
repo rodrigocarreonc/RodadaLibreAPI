@@ -72,8 +72,12 @@ class PlaceEditTest extends TestCase
         $this->edit($this->admin, ['photo_ids' => [$new->id], 'remove_photo_ids' => [$removed->id]])->assertOk();
 
         $this->assertSame([$kept->id, $new->id], $this->attachedIds());
-        $this->assertModelMissing($removed);
-        Storage::disk('r2')->assertMissing('photos/removed.jpg');
+        $this->assertSoftDeleted($removed);
+        Storage::disk('r2')->assertExists('photos/removed.jpg');
+
+        // Can be put back as it was
+        Photo::withTrashed()->find($removed->id)->restore();
+        $this->assertSame([$kept->id, $removed->id, $new->id], $this->attachedIds());
     }
 
     public function test_edit_without_photo_lists_keeps_the_photos(): void
@@ -121,7 +125,7 @@ class PlaceEditTest extends TestCase
         $this->actingAs($this->admin, 'api')->postJson("/api/v1/moderation/requests/{$request->id}/approve")->assertOk();
 
         $this->assertSame([$new->id], $this->attachedIds());
-        Storage::disk('r2')->assertMissing('photos/removed.jpg');
+        $this->assertSoftDeleted($removed);
     }
 
     public function test_rejecting_a_request_keeps_the_photos_it_wanted_to_remove(): void
