@@ -103,6 +103,17 @@ class ChangeRequestModerationTest extends TestCase
         $this->assertSame('pending', $request->fresh()->status);
     }
 
+    public function test_approved_place_keeps_who_proposed_it(): void
+    {
+        $request = $this->createRequest([]);
+
+        $this->actingAs($this->admin, 'api')
+            ->postJson("/api/v1/moderation/requests/{$request->id}/approve")
+            ->assertOk();
+
+        $this->assertDatabaseHas('places', ['name' => 'Lugar', 'user_id' => $this->user->id]);
+    }
+
     public function test_reject_keeps_approved_photos(): void
     {
         Storage::fake('r2')->put('photos/a.jpg', 'image');

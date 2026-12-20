@@ -59,7 +59,7 @@ class ChangeRequestController extends Controller
             $data = $request->payload;
 
             if ($request->action_type === 'create') {
-                $place = Place::create(collect($data)->except('photo_ids')->toArray());
+                $place = Place::create([...collect($data)->except('photo_ids')->toArray(), 'user_id' => $request->user_id]);
                 $place->attachPhotos($data['photo_ids'] ?? []);
             } elseif ($request->action_type === 'update') {
                 Place::findOrFail($request->place_id)->applyChanges($data);

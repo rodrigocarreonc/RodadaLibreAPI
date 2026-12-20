@@ -18,11 +18,18 @@ class Place extends Model
         'latitude',
         'longitude',
         'category_id',
+        'user_id',
     ];
 
     public function category()
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /** Who created it. */
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function photos()

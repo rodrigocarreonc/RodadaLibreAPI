@@ -85,8 +85,8 @@ class PlaceController extends Controller
 
             $user = auth()->user();
             if ($user->hasAnyRole(['admin', 'moderator'])) {
-                $place = DB::transaction(function () use ($data) {
-                    $place = Place::create(collect($data)->except('photo_ids')->toArray());
+                $place = DB::transaction(function () use ($data, $user) {
+                    $place = Place::create([...collect($data)->except('photo_ids')->toArray(), 'user_id' => $user->id]);
                     $place->attachPhotos($data['photo_ids'] ?? []);
 
                     return $place;
