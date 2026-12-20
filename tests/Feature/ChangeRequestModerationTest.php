@@ -88,6 +88,21 @@ class ChangeRequestModerationTest extends TestCase
         $this->assertModelExists($theirs);
     }
 
+    public function test_failed_approval_changes_nothing(): void
+    {
+        $photo = Photo::create(['url_source' => 'x', 'status' => 'pending']);
+        $request = $this->createRequest([$photo->id]);
+        // Fails after the place is created, when it attaches the photos
+        $request->update(['payload' => [...$request->payload, 'photo_ids' => 'not a list']]);
+
+        $this->actingAs($this->admin, 'api')
+            ->postJson("/api/v1/moderation/requests/{$request->id}/approve")
+            ->assertServerError();
+
+        $this->assertDatabaseCount('places', 0);
+        $this->assertSame('pending', $request->fresh()->status);
+    }
+
     public function test_reject_keeps_approved_photos(): void
     {
         Storage::fake('r2')->put('photos/a.jpg', 'image');

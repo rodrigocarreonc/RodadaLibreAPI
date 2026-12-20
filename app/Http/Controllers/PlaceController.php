@@ -6,6 +6,7 @@ use App\Http\Resources\PlaceResource;
 use App\Models\ChangeRequest;
 use App\Models\Place;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PlaceController extends Controller
@@ -84,8 +85,12 @@ class PlaceController extends Controller
 
             $user = auth()->user();
             if ($user->hasAnyRole(['admin', 'moderator'])) {
-                $place = Place::create(collect($data)->except('photo_ids')->toArray());
-                $place->attachPhotos($data['photo_ids'] ?? []);
+                $place = DB::transaction(function () use ($data) {
+                    $place = Place::create(collect($data)->except('photo_ids')->toArray());
+                    $place->attachPhotos($data['photo_ids'] ?? []);
+
+                    return $place;
+                });
 
                 return response()->json([
                     'message' => 'Place created successfully',
@@ -144,7 +149,7 @@ class PlaceController extends Controller
 
             $user = auth()->user();
             if ($user->hasAnyRole(['admin', 'moderator'])) {
-                $place->applyChanges($data);
+                DB::transaction(fn () => $place->applyChanges($data));
 
                 return response()->json([
                     'message' => 'Place updated successfully',

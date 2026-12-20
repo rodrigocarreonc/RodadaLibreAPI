@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class Photo extends Model
@@ -32,8 +33,10 @@ class Photo extends Model
     public static function purge($photos): void
     {
         foreach ($photos as $photo) {
-            Storage::disk('r2')->delete($photo->getRawOriginal('url_source'));
+            $path = $photo->getRawOriginal('url_source');
             $photo->forceDelete();
+            // After the commit: a file can't be put back if the transaction rolls back
+            DB::afterCommit(fn () => Storage::disk('r2')->delete($path));
         }
     }
 
