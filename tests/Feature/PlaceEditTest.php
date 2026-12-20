@@ -71,6 +71,16 @@ class PlaceEditTest extends TestCase
         Storage::disk('r2')->assertMissing('photos/removed.jpg');
     }
 
+    public function test_edit_without_photo_lists_keeps_the_photos(): void
+    {
+        $kept = $this->photo('photos/kept.jpg', $this->place);
+
+        $this->edit($this->admin, [])->assertOk();
+
+        $this->assertSame([$kept->id], $this->attachedIds());
+        $this->assertSame('Lugar editado', $this->place->fresh()->name);
+    }
+
     public function test_rejects_photos_of_another_place(): void
     {
         $other = Place::create(['category_id' => $this->place->category_id, 'name' => 'Otro', 'latitude' => 3, 'longitude' => 4]);
