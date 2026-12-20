@@ -17,31 +17,35 @@ class RolesUserAndAdminSeeder extends Seeder
         $roleModerator = Role::firstOrCreate(['name' => 'moderator']);
         $roleAdmin = Role::firstOrCreate(['name' => 'admin']);
 
-        $admin = User::create([
+        // Existing accounts keep their password and role, so re-seeding never undoes changes made in the app
+        $admin = User::firstOrCreate(['email' => env('SEED_ADMIN_EMAIL')], [
             'first_name' => env('SEED_ADMIN_FIRST_NAME'),
             'last_name' => env('SEED_ADMIN_LAST_NAME'),
-            'email' => env('SEED_ADMIN_EMAIL'),
             'password' => env('SEED_ADMIN_PASSWORD'),
         ]);
 
-        $admin->assignRole($roleAdmin);
+        if ($admin->wasRecentlyCreated) {
+            $admin->assignRole($roleAdmin);
+        }
 
-        $moderator = User::create([
+        $moderator = User::firstOrCreate(['email' => env('SEED_MODERATOR_EMAIL')], [
             'first_name' => env('SEED_MODERATOR_FIRST_NAME'),
             'last_name' => env('SEED_MODERATOR_LAST_NAME'),
-            'email' => env('SEED_MODERATOR_EMAIL'),
             'password' => env('SEED_MODERATOR_PASSWORD'),
         ]);
 
-        $moderator->assignRole($roleModerator);
+        if ($moderator->wasRecentlyCreated) {
+            $moderator->assignRole($roleModerator);
+        }
 
-        $user = User::create([
+        $user = User::firstOrCreate(['email' => env('SEED_USER_EMAIL')], [
             'first_name' => env('SEED_USER_FIRST_NAME'),
             'last_name' => env('SEED_USER_LAST_NAME'),
-            'email' => env('SEED_USER_EMAIL'),
             'password' => env('SEED_USER_PASSWORD'),
         ]);
 
-        $user->assignRole($roleUser);
+        if ($user->wasRecentlyCreated) {
+            $user->assignRole($roleUser);
+        }
     }
 }
