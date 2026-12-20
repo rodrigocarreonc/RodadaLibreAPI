@@ -25,6 +25,15 @@ class Photo extends Model
         return Attribute::get(fn (string $path) => Storage::disk('r2')->url($path));
     }
 
+    /** Deletes the photos and their files in R2. */
+    public static function purge($photos): void
+    {
+        foreach ($photos as $photo) {
+            Storage::disk('r2')->delete($photo->getRawOriginal('url_source'));
+            $photo->delete();
+        }
+    }
+
     public function place()
     {
         return $this->belongsTo(Place::class);

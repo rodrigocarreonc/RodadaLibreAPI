@@ -8,7 +8,6 @@ use App\Models\ChangeRequest;
 use App\Models\Photo;
 use App\Models\Place;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class ChangeRequestController extends Controller
 {
@@ -91,17 +90,11 @@ class ChangeRequestController extends Controller
         }
 
         if (isset($changeRequest->payload['photo_ids'])) {
-            $photos = Photo::withoutGlobalScope('approved')
+            Photo::purge(Photo::withoutGlobalScope('approved')
                 ->whereIn('id', $changeRequest->payload['photo_ids'])
                 // Update requests may list photos the place already has
                 ->where('status', 'pending')
-                ->get();
-
-            foreach ($photos as $photo) {
-                Storage::disk('r2')->delete($photo->getRawOriginal('url_source'));
-                $photo->delete();
-
-            }
+                ->get());
         }
 
         $changeRequest->update([
