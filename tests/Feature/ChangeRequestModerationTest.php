@@ -73,4 +73,18 @@ class ChangeRequestModerationTest extends TestCase
         $this->assertNull(Photo::withoutGlobalScope('approved')->find($photo->id));
         $this->assertSame('rejected', $request->fresh()->status);
     }
+
+    public function test_reject_keeps_approved_photos(): void
+    {
+        Storage::fake('r2')->put('photos/a.jpg', 'image');
+        $photo = Photo::create(['url_source' => 'photos/a.jpg', 'status' => 'approved']);
+        $request = $this->createRequest([$photo->id]);
+
+        $this->actingAs($this->admin, 'api')
+            ->postJson("/api/v1/moderation/requests/{$request->id}/reject")
+            ->assertOk();
+
+        Storage::disk('r2')->assertExists('photos/a.jpg');
+        $this->assertModelExists($photo);
+    }
 }

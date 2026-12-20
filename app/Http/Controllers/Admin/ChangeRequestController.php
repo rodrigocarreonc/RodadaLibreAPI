@@ -93,6 +93,8 @@ class ChangeRequestController extends Controller
         if (isset($changeRequest->payload['photo_ids'])) {
             $photos = Photo::withoutGlobalScope('approved')
                 ->whereIn('id', $changeRequest->payload['photo_ids'])
+                // Update requests may list photos the place already has
+                ->where('status', 'pending')
                 ->get();
 
             foreach ($photos as $photo) {
