@@ -40,10 +40,10 @@ class PhotoController extends Controller
 
             if ($request->hasFile('images')) {
                 foreach ($request->file('images') as $image) {
-                    $path = $image->store('photos', 'public');
+                    $path = $image->store('photos', 'r2');
 
                     $photo = Photo::create([
-                        'url_source' => asset('storage/'.$path),
+                        'url_source' => $path,
                         'status' => $status,
                         'place_id' => null,
                     ]);

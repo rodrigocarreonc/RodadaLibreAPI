@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Photo extends Model
 {
@@ -15,6 +17,12 @@ class Photo extends Model
         static::addGlobalScope('approved', function ($builder) {
             $builder->where('status', 'approved');
         });
+    }
+
+    // The column holds only the path, so changing the bucket's domain needs no data update
+    protected function urlSource(): Attribute
+    {
+        return Attribute::get(fn (string $path) => Storage::disk('r2')->url($path));
     }
 
     public function place()
