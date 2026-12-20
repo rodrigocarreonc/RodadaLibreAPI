@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Photo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -30,8 +31,24 @@ class RequestResource extends JsonResource
                 'name' => optional($this->place)->name,
                 'category' => optional(optional($this->place)->category)->name,
             ],
+            // The photos with their URLs, so the moderator can see them before deciding
+            'photos_to_add' => self::photos($this->payload['photo_ids'] ?? []),
+            'photos_to_remove' => self::photos($this->payload['remove_photo_ids'] ?? []),
             'admin_comment' => $this->admin_comment,
             'created_at' => $this->created_at->toDateTimeString(),
         ];
+    }
+
+    // shortcut: two queries per request in the list, load them all at once if the list gets long
+    private static function photos(array $ids)
+    {
+        if (empty($ids)) {
+            return [];
+        }
+
+        return Photo::withoutGlobalScope('approved')
+            ->whereIn('id', $ids)
+            ->get()
+            ->map(fn ($photo) => ['id' => $photo->id, 'url' => $photo->url_source]);
     }
 }

@@ -90,6 +90,9 @@ class PlaceEditTest extends TestCase
         $this->assertSame([$removed->id], $this->attachedIds());
 
         $request = ChangeRequest::first();
+        $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests')
+            ->assertJsonPath('data.0.photos_to_add.0.url', 'https://fotos.test/photos/new.jpg')
+            ->assertJsonPath('data.0.photos_to_remove.0.id', $removed->id);
 
         $this->actingAs($this->admin, 'api')->postJson("/api/v1/moderation/requests/{$request->id}/approve")->assertOk();
 
