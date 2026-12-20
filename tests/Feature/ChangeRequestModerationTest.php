@@ -62,7 +62,7 @@ class ChangeRequestModerationTest extends TestCase
     public function test_reject_deletes_pending_photos(): void
     {
         Storage::fake('r2')->put('photos/a.jpg', 'image');
-        $photo = Photo::create(['url_source' => 'https://fotos.test/photos/a.jpg', 'status' => 'pending']);
+        $photo = Photo::create(['url_source' => 'photos/a.jpg', 'status' => 'pending']);
         $request = $this->createRequest([$photo->id]);
 
         $this->actingAs($this->admin, 'api')

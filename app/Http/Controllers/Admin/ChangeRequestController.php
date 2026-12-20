@@ -96,7 +96,7 @@ class ChangeRequestController extends Controller
                 ->get();
 
             foreach ($photos as $photo) {
-                Storage::disk('r2')->delete('photos/'.basename($photo->url_source));
+                Storage::disk('r2')->delete($photo->getRawOriginal('url_source'));
                 $photo->delete();
 
             }

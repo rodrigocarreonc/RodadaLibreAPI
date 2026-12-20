@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
+use App\Models\Photo;
+use App\Models\Place;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -30,5 +33,17 @@ class PhotoStorageTest extends TestCase
 
         $this->assertStringStartsWith('https://fotos.test/photos/', $url);
         Storage::disk('r2')->assertExists('photos/'.basename($url));
+        $this->assertDatabaseHas('photos', ['url_source' => 'photos/'.basename($url)]);
+    }
+
+    public function test_places_return_full_photo_url(): void
+    {
+        $category = Category::create(['name' => 'Parque', 'slug' => 'parque']);
+        $place = Place::create(['category_id' => $category->id, 'name' => 'Lugar', 'latitude' => 1, 'longitude' => 2]);
+        Photo::create(['url_source' => 'photos/a.jpg', 'status' => 'approved', 'place_id' => $place->id]);
+
+        $this->getJson('/api/v1/places')
+            ->assertOk()
+            ->assertJsonPath('data.0.photos', ['https://fotos.test/photos/a.jpg']);
     }
 }
