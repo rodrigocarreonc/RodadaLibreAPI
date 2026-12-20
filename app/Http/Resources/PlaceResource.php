@@ -28,6 +28,8 @@ class PlaceResource extends JsonResource
             'longitude' => $this->longitude,
 
             'photos' => $this->photos->pluck('url_source'),
+            // Same photos with their ids, needed to remove them when editing; 'photos' stays for older apps
+            'photo_items' => $this->photos->map(fn ($photo) => ['id' => $photo->id, 'url' => $photo->url_source]),
         ];
     }
 }
