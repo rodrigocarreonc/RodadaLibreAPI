@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\PlaceResource;
 use App\Models\ChangeRequest;
-use App\Models\Photo;
 use App\Models\Place;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -86,13 +85,7 @@ class PlaceController extends Controller
             $user = auth()->user();
             if ($user->hasAnyRole(['admin', 'moderator'])) {
                 $place = Place::create(collect($data)->except('photo_ids')->toArray());
-
-                // Associate photos with place by id
-                if (! empty($request->photo_ids)) {
-                    Photo::withoutGlobalScope('approved')
-                        ->whereIn('id', $request->photo_ids)
-                        ->update(['place_id' => $place->id, 'status' => 'approved']);
-                }
+                $place->attachPhotos($data['photo_ids'] ?? []);
 
                 return response()->json([
                     'message' => 'Place created successfully',
@@ -147,28 +140,11 @@ class PlaceController extends Controller
                 ], 404);
             }
 
-            $data = $request->validate(Place::validations(), Place::messageErrors());
+            $data = $request->validate(Place::validations($place->id), Place::messageErrors());
 
             $user = auth()->user();
             if ($user->hasAnyRole(['admin', 'moderator'])) {
-                $currentPhotoIds = $place->photos->pluck('id')->toArray();
-                $newPhotoIds = $request->photo_ids ?? [];
-
-                $photosIdsToDessociate = array_diff($currentPhotoIds, $newPhotoIds);
-
-                if (! empty($photosIdsToDessociate)) {
-                    Photo::withoutGlobalScope('approved')
-                        ->whereIn('id', $photosIdsToDessociate)
-                        ->update(['place_id' => null, 'status' => 'pending']);
-                }
-
-                $place->update(collect($data)->except('photo_ids')->toArray());
-
-                if (! empty($request->photo_ids)) {
-                    Photo::withoutGlobalScope('approved')
-                        ->whereIn('id', $request->photo_ids)
-                        ->update(['place_id' => $place->id, 'status' => 'approved']);
-                }
+                $place->applyChanges($data);
 
                 return response()->json([
                     'message' => 'Place updated successfully',

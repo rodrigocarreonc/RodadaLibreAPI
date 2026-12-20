@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 class Place extends Model
 {
@@ -29,9 +30,35 @@ class Place extends Model
         return $this->hasMany(Photo::class);
     }
 
-    public static function validations()
+    /**
+     * Applies an update: the fields, the photos in photo_ids are added and the ones in
+     * remove_photo_ids are deleted. Photos in neither list stay as they are.
+     */
+    public function applyChanges(array $data): void
     {
-        return [
+        $this->update(collect($data)->except(['photo_ids', 'remove_photo_ids'])->toArray());
+        $this->attachPhotos($data['photo_ids'] ?? []);
+        // Only this place's photos: a request may be approved after they changed
+        Photo::purge($this->photos()->whereIn('id', $data['remove_photo_ids'] ?? [])->get());
+    }
+
+    public function attachPhotos(array $photoIds): void
+    {
+        if (empty($photoIds)) {
+            return;
+        }
+
+        Photo::withoutGlobalScope('approved')
+            ->whereIn('id', $photoIds)
+            // A photo that already belongs to another place stays there
+            ->where(fn ($query) => $query->whereNull('place_id')->orWhere('place_id', $this->id))
+            ->update(['place_id' => $this->id, 'status' => 'approved']);
+    }
+
+    /** With $placeId, the rules to update that place, which can also remove its photos. */
+    public static function validations(?int $placeId = null)
+    {
+        $rules = [
             'category_id' => 'required|exists:categories,id',
             'name' => 'required|string|max:100',
             'description' => 'nullable|string',
@@ -44,8 +71,18 @@ class Place extends Model
             'longitude' => 'required|numeric',
 
             'photo_ids' => 'nullable|array',
-            'photo_ids.*' => 'exists:photos,id',
+            // Only photos not used by another place, so nobody can take one from another place
+            'photo_ids.*' => Rule::exists('photos', 'id')->where(
+                fn ($query) => $query->whereNull('place_id')->when($placeId, fn ($query) => $query->orWhere('place_id', $placeId))
+            ),
         ];
+
+        if ($placeId) {
+            $rules['remove_photo_ids'] = 'nullable|array';
+            $rules['remove_photo_ids.*'] = Rule::exists('photos', 'id')->where('place_id', $placeId);
+        }
+
+        return $rules;
     }
 
     public static function messageErrors()
@@ -70,7 +107,10 @@ class Place extends Model
             'longitude.numeric' => 'longitude must be a number.',
 
             'photo_ids.array' => 'Photo IDs must be submitted as an array.',
-            'photo_ids.*.exists' => 'One of the selected photos does not exist.',
+            'photo_ids.*.exists' => 'One of the selected photos does not exist or belongs to another place.',
+
+            'remove_photo_ids.array' => 'Photo IDs to remove must be submitted as an array.',
+            'remove_photo_ids.*.exists' => 'One of the photos to remove does not belong to this place.',
         ];
     }
 }

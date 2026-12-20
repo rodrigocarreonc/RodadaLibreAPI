@@ -56,11 +56,9 @@ class ChangeRequestController extends Controller
 
         if ($request->action_type === 'create') {
             $place = Place::create(collect($data)->except('photo_ids')->toArray());
-            $this->syncPhotos($place->id, $data['photo_ids'] ?? []);
+            $place->attachPhotos($data['photo_ids'] ?? []);
         } elseif ($request->action_type === 'update') {
-            $place = Place::findOrFail($request->place_id);
-            $place->update(collect($data)->except('photo_ids')->toArray());
-            $this->syncPhotos($place->id, $data['photo_ids'] ?? []);
+            Place::findOrFail($request->place_id)->applyChanges($data);
         } elseif ($request->action_type === 'delete') {
             $place = Place::findOrFail($request->place_id);
             $place->delete();
@@ -89,10 +87,10 @@ class ChangeRequestController extends Controller
             return response()->json(['message' => 'Request already processed'], 400);
         }
 
+        // Only the new photos: the ones an update asked to remove stay with the place
         if (isset($changeRequest->payload['photo_ids'])) {
             Photo::purge(Photo::withoutGlobalScope('approved')
                 ->whereIn('id', $changeRequest->payload['photo_ids'])
-                // Update requests may list photos the place already has
                 ->where('status', 'pending')
                 ->get());
         }
@@ -105,17 +103,5 @@ class ChangeRequestController extends Controller
         return response()->json([
             'message' => 'Change request rejected successfully',
         ], 200);
-    }
-
-    private function syncPhotos($placeId, $photoIds)
-    {
-        if (! empty($photoIds)) {
-            Photo::withoutGlobalScope('approved')
-                ->whereIn('id', $photoIds)
-                ->update([
-                    'place_id' => $placeId,
-                    'status' => 'approved',
-                ]);
-        }
     }
 }

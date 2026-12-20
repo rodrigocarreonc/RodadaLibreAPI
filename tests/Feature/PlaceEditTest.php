@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\ChangeRequest;
 use App\Models\Photo;
 use App\Models\Place;
 use App\Models\User;
@@ -55,6 +56,59 @@ class PlaceEditTest extends TestCase
     private function attachedIds(): array
     {
         return $this->place->photos()->orderBy('id')->pluck('id')->all();
+    }
+
+    public function test_admin_adds_and_removes_photos_and_keeps_the_rest(): void
+    {
+        $kept = $this->photo('photos/kept.jpg', $this->place);
+        $removed = $this->photo('photos/removed.jpg', $this->place);
+        $new = $this->photo('photos/new.jpg');
+
+        $this->edit($this->admin, ['photo_ids' => [$new->id], 'remove_photo_ids' => [$removed->id]])->assertOk();
+
+        $this->assertSame([$kept->id, $new->id], $this->attachedIds());
+        $this->assertModelMissing($removed);
+        Storage::disk('r2')->assertMissing('photos/removed.jpg');
+    }
+
+    public function test_rejects_photos_of_another_place(): void
+    {
+        $other = Place::create(['category_id' => $this->place->category_id, 'name' => 'Otro', 'latitude' => 3, 'longitude' => 4]);
+        $foreign = $this->photo('photos/foreign.jpg', $other);
+
+        $this->edit($this->user, ['photo_ids' => [$foreign->id]])->assertUnprocessable()->assertJsonValidationErrors('photo_ids.0');
+        $this->edit($this->user, ['remove_photo_ids' => [$foreign->id]])->assertUnprocessable()->assertJsonValidationErrors('remove_photo_ids.0');
+        $this->assertSame($other->id, $foreign->fresh()->place_id);
+    }
+
+    public function test_user_request_changes_photos_only_when_approved(): void
+    {
+        $removed = $this->photo('photos/removed.jpg', $this->place);
+        $new = $this->photo('photos/new.jpg');
+
+        $this->edit($this->user, ['photo_ids' => [$new->id], 'remove_photo_ids' => [$removed->id]])->assertStatus(202);
+        $this->assertSame([$removed->id], $this->attachedIds());
+
+        $request = ChangeRequest::first();
+
+        $this->actingAs($this->admin, 'api')->postJson("/api/v1/moderation/requests/{$request->id}/approve")->assertOk();
+
+        $this->assertSame([$new->id], $this->attachedIds());
+        Storage::disk('r2')->assertMissing('photos/removed.jpg');
+    }
+
+    public function test_rejecting_a_request_keeps_the_photos_it_wanted_to_remove(): void
+    {
+        $kept = $this->photo('photos/kept.jpg', $this->place);
+        $new = $this->photo('photos/new.jpg');
+
+        $this->edit($this->user, ['photo_ids' => [$new->id], 'remove_photo_ids' => [$kept->id]])->assertStatus(202);
+        $request = ChangeRequest::first();
+        $this->actingAs($this->admin, 'api')->postJson("/api/v1/moderation/requests/{$request->id}/reject")->assertOk();
+
+        $this->assertSame([$kept->id], $this->attachedIds());
+        Storage::disk('r2')->assertExists('photos/kept.jpg');
+        Storage::disk('r2')->assertMissing('photos/new.jpg');
     }
 
     public function test_show_returns_photos_with_their_ids(): void
