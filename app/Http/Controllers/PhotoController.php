@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Photo;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class PhotoController extends Controller
@@ -40,10 +41,10 @@ class PhotoController extends Controller
 
             if ($request->hasFile('images')) {
                 foreach ($request->file('images') as $image) {
-                    $path = $image->store('photos', 'public');
+                    $path = $image->store('photos', 'r2');
 
                     $photo = Photo::create([
-                        'url_source' => asset('storage/'.$path),
+                        'url_source' => Storage::disk('r2')->url($path),
                         'status' => $status,
                         'place_id' => null,
                     ]);

@@ -62,11 +62,12 @@ cp .env.example .env
 
 Edita el archivo *.env* con tus credenciales locales (DB_DATABASE, etc).
 
+Las fotos se guardan en Cloudflare R2: completa las variables *R2_\** con las credenciales, el endpoint y la URL pública de tu bucket.
+
 **3.-Generar Claves**
 ```bash
 php artisan key:generate
 php artisan jwt:secret
-php artisan storage:link
 ```
 **4.-Migraciones y Seeders**
 

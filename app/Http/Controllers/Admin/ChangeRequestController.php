@@ -96,8 +96,7 @@ class ChangeRequestController extends Controller
                 ->get();
 
             foreach ($photos as $photo) {
-                $path = str_replace(asset('storage/'), '', $photo->url_source);
-                Storage::disk('public')->delete($path);
+                Storage::disk('r2')->delete('photos/'.basename($photo->url_source));
                 $photo->delete();
 
             }

@@ -7,6 +7,7 @@ use App\Models\ChangeRequest;
 use App\Models\Photo;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -60,13 +61,15 @@ class ChangeRequestModerationTest extends TestCase
 
     public function test_reject_deletes_pending_photos(): void
     {
-        $photo = Photo::create(['url_source' => 'x', 'status' => 'pending']);
+        Storage::fake('r2')->put('photos/a.jpg', 'image');
+        $photo = Photo::create(['url_source' => 'https://fotos.test/photos/a.jpg', 'status' => 'pending']);
         $request = $this->createRequest([$photo->id]);
 
         $this->actingAs($this->admin, 'api')
             ->postJson("/api/v1/moderation/requests/{$request->id}/reject")
             ->assertOk();
 
+        Storage::disk('r2')->assertMissing('photos/a.jpg');
         $this->assertNull(Photo::withoutGlobalScope('approved')->find($photo->id));
         $this->assertSame('rejected', $request->fresh()->status);
     }
