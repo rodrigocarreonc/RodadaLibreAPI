@@ -7,6 +7,7 @@ use App\Models\ChangeRequest;
 use App\Models\Place;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PlaceController extends Controller
@@ -145,9 +146,22 @@ class PlaceController extends Controller
                 ], 404);
             }
 
-            $data = $request->validate(Place::validations($place->id), Place::messageErrors());
-
             $user = auth()->user();
+            $isAdmin = $user->hasRole('admin');
+
+            if (! $isAdmin && ! $place->user()->is($user)) {
+                return response()->json([
+                    'message' => 'You can only edit the places you created',
+                ], 403);
+            }
+
+            $rules = Place::validations($place->id);
+            if (! $isAdmin) {
+                // Only an admin can change the type of a place
+                $rules['category_id'] = ['required', Rule::in([$place->category_id])];
+            }
+            $data = $request->validate($rules, Place::messageErrors());
+
             if ($user->hasAnyRole(['admin', 'moderator'])) {
                 DB::transaction(fn () => $place->applyChanges($data));
 

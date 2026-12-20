@@ -32,7 +32,8 @@ class PlaceEditTest extends TestCase
         $this->user = User::factory()->create();
 
         $category = Category::create(['name' => 'Estación', 'slug' => 'station']);
-        $this->place = Place::create(['category_id' => $category->id, 'name' => 'Lugar', 'latitude' => 1, 'longitude' => 2]);
+        // Created by the user, so they can edit it
+        $this->place = Place::create(['category_id' => $category->id, 'user_id' => $this->user->id, 'name' => 'Lugar', 'latitude' => 1, 'longitude' => 2]);
     }
 
     private function photo(string $path, ?Place $place = null, ?User $owner = null): Photo
@@ -98,6 +99,27 @@ class PlaceEditTest extends TestCase
         $this->edit($this->user, ['photo_ids' => [$foreign->id]])->assertUnprocessable()->assertJsonValidationErrors('photo_ids.0');
         $this->edit($this->user, ['remove_photo_ids' => [$foreign->id]])->assertUnprocessable()->assertJsonValidationErrors('remove_photo_ids.0');
         $this->assertSame($other->id, $foreign->fresh()->place_id);
+    }
+
+    public function test_only_the_creator_or_an_admin_can_edit(): void
+    {
+        $this->edit(User::factory()->create(), [])->assertForbidden();
+        $this->edit($this->user, [])->assertAccepted();
+        $this->edit($this->admin, [])->assertOk();
+
+        // A place from before places had a creator: only an admin
+        $this->place->update(['user_id' => null]);
+        $this->edit($this->user, [])->assertForbidden();
+    }
+
+    public function test_only_an_admin_can_change_the_type(): void
+    {
+        $other = Category::create(['name' => 'Baño', 'slug' => 'restroom']);
+
+        $this->edit($this->user, ['category_id' => $other->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('category_id');
+        $this->edit($this->admin, ['category_id' => $other->id])->assertOk();
+        $this->assertSame($other->id, $this->place->fresh()->category_id);
     }
 
     public function test_rejects_new_photos_of_another_user(): void
