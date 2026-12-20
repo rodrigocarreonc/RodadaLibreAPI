@@ -71,9 +71,10 @@ class Place extends Model
             'longitude' => 'required|numeric',
 
             'photo_ids' => 'nullable|array',
-            // Only photos not used by another place, so nobody can take one from another place
+            // Only the user's own new photos, or ones the place already has: nobody can take another's photo
             'photo_ids.*' => Rule::exists('photos', 'id')->where(
-                fn ($query) => $query->whereNull('place_id')->when($placeId, fn ($query) => $query->orWhere('place_id', $placeId))
+                fn ($query) => $query->where(fn ($query) => $query->whereNull('place_id')->where('user_id', auth()->id()))
+                    ->when($placeId, fn ($query) => $query->orWhere('place_id', $placeId))
             ),
         ];
 
@@ -107,7 +108,7 @@ class Place extends Model
             'longitude.numeric' => 'longitude must be a number.',
 
             'photo_ids.array' => 'Photo IDs must be submitted as an array.',
-            'photo_ids.*.exists' => 'One of the selected photos does not exist or belongs to another place.',
+            'photo_ids.*.exists' => 'One of the selected photos does not exist or is not yours.',
 
             'remove_photo_ids.array' => 'Photo IDs to remove must be submitted as an array.',
             'remove_photo_ids.*.exists' => 'One of the photos to remove does not belong to this place.',

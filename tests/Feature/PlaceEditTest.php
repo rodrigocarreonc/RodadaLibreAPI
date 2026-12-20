@@ -35,11 +35,16 @@ class PlaceEditTest extends TestCase
         $this->place = Place::create(['category_id' => $category->id, 'name' => 'Lugar', 'latitude' => 1, 'longitude' => 2]);
     }
 
-    private function photo(string $path, ?Place $place = null): Photo
+    private function photo(string $path, ?Place $place = null, ?User $owner = null): Photo
     {
         Storage::disk('r2')->put($path, 'image');
 
-        return Photo::create(['url_source' => $path, 'status' => $place ? 'approved' : 'pending', 'place_id' => $place?->id]);
+        return Photo::create([
+            'url_source' => $path,
+            'status' => $place ? 'approved' : 'pending',
+            'place_id' => $place?->id,
+            'user_id' => $owner?->id,
+        ]);
     }
 
     private function edit(User $as, array $data)
@@ -62,7 +67,7 @@ class PlaceEditTest extends TestCase
     {
         $kept = $this->photo('photos/kept.jpg', $this->place);
         $removed = $this->photo('photos/removed.jpg', $this->place);
-        $new = $this->photo('photos/new.jpg');
+        $new = $this->photo('photos/new.jpg', owner: $this->admin);
 
         $this->edit($this->admin, ['photo_ids' => [$new->id], 'remove_photo_ids' => [$removed->id]])->assertOk();
 
@@ -91,10 +96,19 @@ class PlaceEditTest extends TestCase
         $this->assertSame($other->id, $foreign->fresh()->place_id);
     }
 
+    public function test_rejects_new_photos_of_another_user(): void
+    {
+        $theirs = $this->photo('photos/theirs.jpg', owner: $this->admin);
+        $unowned = $this->photo('photos/unowned.jpg');
+
+        $this->edit($this->user, ['photo_ids' => [$theirs->id, $unowned->id]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['photo_ids.0', 'photo_ids.1']);
+    }
+
     public function test_user_request_changes_photos_only_when_approved(): void
     {
         $removed = $this->photo('photos/removed.jpg', $this->place);
-        $new = $this->photo('photos/new.jpg');
+        $new = $this->photo('photos/new.jpg', owner: $this->user);
 
         $this->edit($this->user, ['photo_ids' => [$new->id], 'remove_photo_ids' => [$removed->id]])->assertStatus(202);
         $this->assertSame([$removed->id], $this->attachedIds());
@@ -113,7 +127,7 @@ class PlaceEditTest extends TestCase
     public function test_rejecting_a_request_keeps_the_photos_it_wanted_to_remove(): void
     {
         $kept = $this->photo('photos/kept.jpg', $this->place);
-        $new = $this->photo('photos/new.jpg');
+        $new = $this->photo('photos/new.jpg', owner: $this->user);
 
         $this->edit($this->user, ['photo_ids' => [$new->id], 'remove_photo_ids' => [$kept->id]])->assertStatus(202);
         $request = ChangeRequest::first();

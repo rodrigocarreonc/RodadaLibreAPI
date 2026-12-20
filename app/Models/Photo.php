@@ -10,7 +10,7 @@ class Photo extends Model
 {
     protected $table = 'photos';
 
-    protected $fillable = ['url_source', 'status', 'place_id'];
+    protected $fillable = ['url_source', 'status', 'place_id', 'user_id'];
 
     protected static function booted()
     {

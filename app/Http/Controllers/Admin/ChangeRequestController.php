@@ -92,6 +92,8 @@ class ChangeRequestController extends Controller
             Photo::purge(Photo::withoutGlobalScope('approved')
                 ->whereIn('id', $changeRequest->payload['photo_ids'])
                 ->where('status', 'pending')
+                // A request made before photos had an owner may list someone else's
+                ->where(fn ($query) => $query->where('user_id', $changeRequest->user_id)->orWhereNull('user_id'))
                 ->get());
         }
 
