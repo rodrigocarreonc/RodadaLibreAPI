@@ -216,7 +216,7 @@ class PlaceController extends Controller
         }
 
         if ($user->hasAnyRole(['admin', 'moderator'])) {
-            $place->delete();
+            DB::transaction(fn () => $place->remove());
 
             return response()->json([
                 'message' => 'Place deleted successfully',

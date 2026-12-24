@@ -26,6 +26,20 @@ class Place extends Model
         return $this->belongsTo(Category::class);
     }
 
+    /**
+     * Deletes the place. Its requests stay in their authors' contributions, and the pending ones
+     * are closed, except [exceptRequestId]: the request that deletes it.
+     */
+    public function remove(?int $exceptRequestId = null): void
+    {
+        ChangeRequest::where('place_id', $this->id)
+            ->where('status', 'pending')
+            ->when($exceptRequestId, fn ($query) => $query->whereKeyNot($exceptRequestId))
+            ->update(['status' => 'rejected', 'admin_comment' => 'El lugar fue eliminado.']);
+
+        $this->delete();
+    }
+
     /** Who created it. */
     public function user()
     {

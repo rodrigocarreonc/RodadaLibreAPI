@@ -64,8 +64,7 @@ class ChangeRequestController extends Controller
             } elseif ($request->action_type === 'update') {
                 Place::findOrFail($request->place_id)->applyChanges($data);
             } elseif ($request->action_type === 'delete') {
-                $place = Place::findOrFail($request->place_id);
-                $place->delete();
+                Place::findOrFail($request->place_id)->remove($request->id);
             }
 
             $request->update(['status' => 'approved']);
