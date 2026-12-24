@@ -104,7 +104,8 @@ class ChangeRequestController extends Controller
 
             $changeRequest->update([
                 'status' => 'rejected',
-                'admin_comment' => $request->input('admin_comment', 'No comment provided'),
+                // Shown to the request's author, so nothing when the moderator wrote nothing
+                'admin_comment' => $request->input('admin_comment'),
             ]);
 
             return response()->json([
