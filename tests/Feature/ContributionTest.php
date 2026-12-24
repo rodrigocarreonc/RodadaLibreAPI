@@ -111,6 +111,29 @@ class ContributionTest extends TestCase
             ->assertJsonPath('data.1.place_id', null);
     }
 
+    public function test_changes_an_admin_applies_show_as_approved(): void
+    {
+        $this->actingAs($this->admin, 'api')->postJson('/api/v1/places', [
+            'category_id' => $this->place->category_id, 'name' => 'Nuevo', 'latitude' => 3, 'longitude' => 4,
+        ])->assertCreated();
+        $this->actingAs($this->admin, 'api')->putJson("/api/v1/places/{$this->place->id}", [
+            'category_id' => $this->place->category_id, 'name' => 'Parián editado', 'latitude' => 1, 'longitude' => 2,
+        ])->assertOk();
+        $this->actingAs($this->admin, 'api')->deleteJson("/api/v1/places/{$this->place->id}")->assertOk();
+
+        $this->actingAs($this->admin, 'api')->getJson('/api/v1/contributions')
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.action', 'delete')
+            ->assertJsonPath('data.0.place_name', 'Parián editado')
+            ->assertJsonPath('data.1.action', 'update')
+            ->assertJsonPath('data.2.action', 'create')
+            ->assertJsonPath('data.2.status', 'approved')
+            ->assertJsonPath('data.2.place_id', Place::where('name', 'Nuevo')->value('id'));
+
+        // Nothing to review
+        $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests')->assertJsonCount(0, 'data');
+    }
+
     public function test_admin_deleting_a_place_closes_its_pending_requests(): void
     {
         $edit = ChangeRequest::create([
