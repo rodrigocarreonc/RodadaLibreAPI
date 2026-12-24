@@ -26,14 +26,15 @@ class PhotoStorageTest extends TestCase
         // Real PNG bytes, so the test does not need the GD extension
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
-        $url = $this->actingAs(User::factory()->create(), 'api')
+        $user = User::factory()->create();
+        $url = $this->actingAs($user, 'api')
             ->postJson('/api/v1/photos/upload', ['images' => [UploadedFile::fake()->createWithContent('a.png', $png)]])
             ->assertCreated()
             ->json('photos.0.url_source');
 
         $this->assertStringStartsWith('https://fotos.test/photos/', $url);
         Storage::disk('r2')->assertExists('photos/'.basename($url));
-        $this->assertDatabaseHas('photos', ['url_source' => 'photos/'.basename($url)]);
+        $this->assertDatabaseHas('photos', ['url_source' => 'photos/'.basename($url), 'user_id' => $user->id]);
     }
 
     public function test_places_return_full_photo_url(): void

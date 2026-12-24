@@ -74,6 +74,46 @@ class ChangeRequestModerationTest extends TestCase
         $this->assertSame('rejected', $request->fresh()->status);
     }
 
+    public function test_reject_keeps_new_photos_of_another_user(): void
+    {
+        Storage::fake('r2')->put('photos/a.jpg', 'image');
+        $theirs = Photo::create(['url_source' => 'photos/a.jpg', 'status' => 'pending', 'user_id' => $this->admin->id]);
+        $request = $this->createRequest([$theirs->id]);
+
+        $this->actingAs($this->admin, 'api')
+            ->postJson("/api/v1/moderation/requests/{$request->id}/reject")
+            ->assertOk();
+
+        Storage::disk('r2')->assertExists('photos/a.jpg');
+        $this->assertModelExists($theirs);
+    }
+
+    public function test_failed_approval_changes_nothing(): void
+    {
+        $photo = Photo::create(['url_source' => 'x', 'status' => 'pending']);
+        $request = $this->createRequest([$photo->id]);
+        // Fails after the place is created, when it attaches the photos
+        $request->update(['payload' => [...$request->payload, 'photo_ids' => 'not a list']]);
+
+        $this->actingAs($this->admin, 'api')
+            ->postJson("/api/v1/moderation/requests/{$request->id}/approve")
+            ->assertServerError();
+
+        $this->assertDatabaseCount('places', 0);
+        $this->assertSame('pending', $request->fresh()->status);
+    }
+
+    public function test_approved_place_keeps_who_proposed_it(): void
+    {
+        $request = $this->createRequest([]);
+
+        $this->actingAs($this->admin, 'api')
+            ->postJson("/api/v1/moderation/requests/{$request->id}/approve")
+            ->assertOk();
+
+        $this->assertDatabaseHas('places', ['name' => 'Lugar', 'user_id' => $this->user->id]);
+    }
+
     public function test_reject_keeps_approved_photos(): void
     {
         Storage::fake('r2')->put('photos/a.jpg', 'image');

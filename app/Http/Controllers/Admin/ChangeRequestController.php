@@ -8,7 +8,7 @@ use App\Models\ChangeRequest;
 use App\Models\Photo;
 use App\Models\Place;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class ChangeRequestController extends Controller
 {
@@ -47,32 +47,33 @@ class ChangeRequestController extends Controller
      */
     public function approve($id)
     {
-        $request = ChangeRequest::findOrFail($id);
+        // All or nothing: a failure halfway leaves the place unchanged and the request pending
+        return DB::transaction(function () use ($id) {
+            // Locked, so two moderators approving at once can't apply it twice
+            $request = ChangeRequest::lockForUpdate()->findOrFail($id);
 
-        if ($request->status !== 'pending') {
-            return response()->json(['message' => 'Request already processed'], 400);
-        }
+            if ($request->status !== 'pending') {
+                return response()->json(['message' => 'Request already processed'], 400);
+            }
 
-        $data = $request->payload;
+            $data = $request->payload;
 
-        if ($request->action_type === 'create') {
-            $place = Place::create(collect($data)->except('photo_ids')->toArray());
-            $this->syncPhotos($place->id, $data['photo_ids'] ?? []);
-        } elseif ($request->action_type === 'update') {
-            $place = Place::findOrFail($request->place_id);
-            $place->update(collect($data)->except('photo_ids')->toArray());
-            $this->syncPhotos($place->id, $data['photo_ids'] ?? []);
-        } elseif ($request->action_type === 'delete') {
-            $place = Place::findOrFail($request->place_id);
-            $place->delete();
-        }
+            if ($request->action_type === 'create') {
+                $place = Place::create([...collect($data)->except('photo_ids')->toArray(), 'user_id' => $request->user_id]);
+                $place->attachPhotos($data['photo_ids'] ?? []);
+            } elseif ($request->action_type === 'update') {
+                Place::findOrFail($request->place_id)->applyChanges($data);
+            } elseif ($request->action_type === 'delete') {
+                $place = Place::findOrFail($request->place_id);
+                $place->delete();
+            }
 
-        $request->update(['status' => 'approved']);
+            $request->update(['status' => 'approved']);
 
-        return response()->json([
-            'message' => 'Change request approved and applied successfully',
-        ], 200);
-
+            return response()->json([
+                'message' => 'Change request approved and applied successfully',
+            ], 200);
+        });
     }
 
     /**
@@ -80,49 +81,36 @@ class ChangeRequestController extends Controller
      */
     public function reject(Request $request, $id)
     {
-        $changeRequest = ChangeRequest::find($id);
+        return DB::transaction(function () use ($request, $id) {
+            // Locked, so it can't be approved and rejected at once
+            $changeRequest = ChangeRequest::lockForUpdate()->find($id);
 
-        if (! $changeRequest) {
-            return response()->json(['message' => 'Request not found'], 404);
-        }
-
-        if ($changeRequest->status !== 'pending') {
-            return response()->json(['message' => 'Request already processed'], 400);
-        }
-
-        if (isset($changeRequest->payload['photo_ids'])) {
-            $photos = Photo::withoutGlobalScope('approved')
-                ->whereIn('id', $changeRequest->payload['photo_ids'])
-                // Update requests may list photos the place already has
-                ->where('status', 'pending')
-                ->get();
-
-            foreach ($photos as $photo) {
-                Storage::disk('r2')->delete($photo->getRawOriginal('url_source'));
-                $photo->delete();
-
+            if (! $changeRequest) {
+                return response()->json(['message' => 'Request not found'], 404);
             }
-        }
 
-        $changeRequest->update([
-            'status' => 'rejected',
-            'admin_comment' => $request->input('admin_comment', 'No comment provided'),
-        ]);
+            if ($changeRequest->status !== 'pending') {
+                return response()->json(['message' => 'Request already processed'], 400);
+            }
 
-        return response()->json([
-            'message' => 'Change request rejected successfully',
-        ], 200);
-    }
+            // Only the new photos: the ones an update asked to remove stay with the place
+            if (isset($changeRequest->payload['photo_ids'])) {
+                Photo::purge(Photo::withoutGlobalScope('approved')
+                    ->whereIn('id', $changeRequest->payload['photo_ids'])
+                    ->where('status', 'pending')
+                    // A request made before photos had an owner may list someone else's
+                    ->where(fn ($query) => $query->where('user_id', $changeRequest->user_id)->orWhereNull('user_id'))
+                    ->get());
+            }
 
-    private function syncPhotos($placeId, $photoIds)
-    {
-        if (! empty($photoIds)) {
-            Photo::withoutGlobalScope('approved')
-                ->whereIn('id', $photoIds)
-                ->update([
-                    'place_id' => $placeId,
-                    'status' => 'approved',
-                ]);
-        }
+            $changeRequest->update([
+                'status' => 'rejected',
+                'admin_comment' => $request->input('admin_comment', 'No comment provided'),
+            ]);
+
+            return response()->json([
+                'message' => 'Change request rejected successfully',
+            ], 200);
+        });
     }
 }

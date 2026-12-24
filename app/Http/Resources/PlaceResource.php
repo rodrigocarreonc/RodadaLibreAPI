@@ -17,6 +17,8 @@ class PlaceResource extends JsonResource
         return [
             'id' => $this->id,
             'type' => $this->category->slug,
+            // Who created it, so the app shows the edit button only to them
+            'user_id' => $this->user_id,
             'name' => $this->name,
             'description' => $this->description,
 
@@ -28,6 +30,8 @@ class PlaceResource extends JsonResource
             'longitude' => $this->longitude,
 
             'photos' => $this->photos->pluck('url_source'),
+            // Same photos with their ids, needed to remove them when editing; 'photos' stays for older apps
+            'photo_items' => $this->photos->map(fn ($photo) => ['id' => $photo->id, 'url' => $photo->url_source]),
         ];
     }
 }

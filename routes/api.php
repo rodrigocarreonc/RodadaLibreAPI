@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/places', [PlaceController::class, 'index']);
+    Route::get('/places/{place}', [PlaceController::class, 'show']);
 
     Route::group(['middleware' => 'auth:api'], function ($router) {
         Route::post('/places', [PlaceController::class, 'store']);

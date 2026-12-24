@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 class Place extends Model
 {
@@ -17,6 +18,7 @@ class Place extends Model
         'latitude',
         'longitude',
         'category_id',
+        'user_id',
     ];
 
     public function category()
@@ -24,14 +26,47 @@ class Place extends Model
         return $this->belongsTo(Category::class);
     }
 
+    /** Who created it. */
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function photos()
     {
         return $this->hasMany(Photo::class);
     }
 
-    public static function validations()
+    /**
+     * Applies an update: the fields, the photos in photo_ids are added and the ones in
+     * remove_photo_ids are soft deleted. Photos in neither list stay as they are.
+     */
+    public function applyChanges(array $data): void
     {
-        return [
+        $this->update(collect($data)->except(['photo_ids', 'remove_photo_ids'])->toArray());
+        $this->attachPhotos($data['photo_ids'] ?? []);
+        // Soft deleted, keeping the file and the place, so a removal by mistake can be restored.
+        // Only this place's photos: a request may be approved after they changed.
+        $this->photos()->whereIn('id', $data['remove_photo_ids'] ?? [])->delete();
+    }
+
+    public function attachPhotos(array $photoIds): void
+    {
+        if (empty($photoIds)) {
+            return;
+        }
+
+        Photo::withoutGlobalScope('approved')
+            ->whereIn('id', $photoIds)
+            // A photo that already belongs to another place stays there
+            ->where(fn ($query) => $query->whereNull('place_id')->orWhere('place_id', $this->id))
+            ->update(['place_id' => $this->id, 'status' => 'approved']);
+    }
+
+    /** With $placeId, the rules to update that place, which can also remove its photos. */
+    public static function validations(?int $placeId = null)
+    {
+        $rules = [
             'category_id' => 'required|exists:categories,id',
             'name' => 'required|string|max:100',
             'description' => 'nullable|string',
@@ -44,8 +79,19 @@ class Place extends Model
             'longitude' => 'required|numeric',
 
             'photo_ids' => 'nullable|array',
-            'photo_ids.*' => 'exists:photos,id',
+            // Only the user's own new photos, or ones the place already has: nobody can take another's photo
+            'photo_ids.*' => Rule::exists('photos', 'id')->withoutTrashed()->where(
+                fn ($query) => $query->where(fn ($query) => $query->whereNull('place_id')->where('user_id', auth()->id()))
+                    ->when($placeId, fn ($query) => $query->orWhere('place_id', $placeId))
+            ),
         ];
+
+        if ($placeId) {
+            $rules['remove_photo_ids'] = 'nullable|array';
+            $rules['remove_photo_ids.*'] = Rule::exists('photos', 'id')->withoutTrashed()->where('place_id', $placeId);
+        }
+
+        return $rules;
     }
 
     public static function messageErrors()
@@ -53,6 +99,7 @@ class Place extends Model
         return [
             'category_id.required' => 'Category is required.',
             'category_id.exists' => 'The selected category does not exist.',
+            'category_id.in' => 'Only an admin can change the type of a place.',
 
             'name.required' => 'Name is required.',
             'name.string' => 'Name must be text.',
@@ -70,7 +117,10 @@ class Place extends Model
             'longitude.numeric' => 'longitude must be a number.',
 
             'photo_ids.array' => 'Photo IDs must be submitted as an array.',
-            'photo_ids.*.exists' => 'One of the selected photos does not exist.',
+            'photo_ids.*.exists' => 'One of the selected photos does not exist or is not yours.',
+
+            'remove_photo_ids.array' => 'Photo IDs to remove must be submitted as an array.',
+            'remove_photo_ids.*.exists' => 'One of the photos to remove does not belong to this place.',
         ];
     }
 }

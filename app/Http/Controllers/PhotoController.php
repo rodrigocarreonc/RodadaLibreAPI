@@ -46,6 +46,7 @@ class PhotoController extends Controller
                         'url_source' => $path,
                         'status' => $status,
                         'place_id' => null,
+                        'user_id' => $user->id,
                     ]);
 
                     $uploadedPhotos[] = $photo;

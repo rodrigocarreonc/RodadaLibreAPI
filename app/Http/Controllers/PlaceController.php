@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\PlaceResource;
 use App\Models\ChangeRequest;
-use App\Models\Photo;
 use App\Models\Place;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PlaceController extends Controller
@@ -85,14 +86,12 @@ class PlaceController extends Controller
 
             $user = auth()->user();
             if ($user->hasAnyRole(['admin', 'moderator'])) {
-                $place = Place::create(collect($data)->except('photo_ids')->toArray());
+                $place = DB::transaction(function () use ($data, $user) {
+                    $place = Place::create([...collect($data)->except('photo_ids')->toArray(), 'user_id' => $user->id]);
+                    $place->attachPhotos($data['photo_ids'] ?? []);
 
-                // Associate photos with place by id
-                if (! empty($request->photo_ids)) {
-                    Photo::withoutGlobalScope('approved')
-                        ->whereIn('id', $request->photo_ids)
-                        ->update(['place_id' => $place->id, 'status' => 'approved']);
-                }
+                    return $place;
+                });
 
                 return response()->json([
                     'message' => 'Place created successfully',
@@ -147,28 +146,24 @@ class PlaceController extends Controller
                 ], 404);
             }
 
-            $data = $request->validate(Place::validations(), Place::messageErrors());
-
             $user = auth()->user();
+            $isAdmin = $user->hasRole('admin');
+
+            if (! $isAdmin && ! $place->user()->is($user)) {
+                return response()->json([
+                    'message' => 'You can only edit the places you created',
+                ], 403);
+            }
+
+            $rules = Place::validations($place->id);
+            if (! $isAdmin) {
+                // Only an admin can change the type of a place
+                $rules['category_id'] = ['required', Rule::in([$place->category_id])];
+            }
+            $data = $request->validate($rules, Place::messageErrors());
+
             if ($user->hasAnyRole(['admin', 'moderator'])) {
-                $currentPhotoIds = $place->photos->pluck('id')->toArray();
-                $newPhotoIds = $request->photo_ids ?? [];
-
-                $photosIdsToDessociate = array_diff($currentPhotoIds, $newPhotoIds);
-
-                if (! empty($photosIdsToDessociate)) {
-                    Photo::withoutGlobalScope('approved')
-                        ->whereIn('id', $photosIdsToDessociate)
-                        ->update(['place_id' => null, 'status' => 'pending']);
-                }
-
-                $place->update(collect($data)->except('photo_ids')->toArray());
-
-                if (! empty($request->photo_ids)) {
-                    Photo::withoutGlobalScope('approved')
-                        ->whereIn('id', $request->photo_ids)
-                        ->update(['place_id' => $place->id, 'status' => 'approved']);
-                }
+                DB::transaction(fn () => $place->applyChanges($data));
 
                 return response()->json([
                     'message' => 'Place updated successfully',
@@ -197,8 +192,20 @@ class PlaceController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        try {
+            $data = $request->validate(['reason' => 'nullable|string|max:500'], [
+                'reason.string' => 'Reason must be text.',
+                'reason.max' => 'Reason cannot be longer than 500 characters.',
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
         $place = Place::find($id);
         $user = auth()->user();
 
@@ -232,7 +239,8 @@ class PlaceController extends Controller
             'user_id' => $user->id,
             'place_id' => $place->id,
             'action_type' => 'delete',
-            'payload' => null,
+            // Shown to the moderators in the requests list
+            'payload' => empty($data['reason']) ? null : ['reason' => $data['reason']],
         ]);
 
         return response()->json([
