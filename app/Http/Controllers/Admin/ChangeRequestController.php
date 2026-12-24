@@ -61,11 +61,12 @@ class ChangeRequestController extends Controller
             if ($request->action_type === 'create') {
                 $place = Place::create([...collect($data)->except('photo_ids')->toArray(), 'user_id' => $request->user_id]);
                 $place->attachPhotos($data['photo_ids'] ?? []);
+                // So its author can open it from their contributions
+                $request->place_id = $place->id;
             } elseif ($request->action_type === 'update') {
                 Place::findOrFail($request->place_id)->applyChanges($data);
             } elseif ($request->action_type === 'delete') {
-                $place = Place::findOrFail($request->place_id);
-                $place->delete();
+                Place::findOrFail($request->place_id)->remove($request->id);
             }
 
             $request->update(['status' => 'approved']);
@@ -105,7 +106,8 @@ class ChangeRequestController extends Controller
 
             $changeRequest->update([
                 'status' => 'rejected',
-                'admin_comment' => $request->input('admin_comment', 'No comment provided'),
+                // Shown to the request's author, so nothing when the moderator wrote nothing
+                'admin_comment' => $request->input('admin_comment'),
             ]);
 
             return response()->json([

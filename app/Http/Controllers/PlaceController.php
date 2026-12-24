@@ -89,6 +89,7 @@ class PlaceController extends Controller
                 $place = DB::transaction(function () use ($data, $user) {
                     $place = Place::create([...collect($data)->except('photo_ids')->toArray(), 'user_id' => $user->id]);
                     $place->attachPhotos($data['photo_ids'] ?? []);
+                    self::recordApplied($user, 'create', $place, $data);
 
                     return $place;
                 });
@@ -114,6 +115,21 @@ class PlaceController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         }
+    }
+
+    /**
+     * Saves a change an admin or moderator applied with no review as an approved request,
+     * so it shows in their contributions like everyone else's.
+     */
+    private static function recordApplied($user, string $action, Place $place, array $payload): void
+    {
+        ChangeRequest::create([
+            'user_id' => $user->id,
+            'place_id' => $place->id,
+            'action_type' => $action,
+            'payload' => $payload,
+            'status' => 'approved',
+        ]);
     }
 
     /**
@@ -163,7 +179,10 @@ class PlaceController extends Controller
             $data = $request->validate($rules, Place::messageErrors());
 
             if ($user->hasAnyRole(['admin', 'moderator'])) {
-                DB::transaction(fn () => $place->applyChanges($data));
+                DB::transaction(function () use ($place, $data, $user) {
+                    $place->applyChanges($data);
+                    self::recordApplied($user, 'update', $place, $data);
+                });
 
                 return response()->json([
                     'message' => 'Place updated successfully',
@@ -216,7 +235,11 @@ class PlaceController extends Controller
         }
 
         if ($user->hasAnyRole(['admin', 'moderator'])) {
-            $place->delete();
+            DB::transaction(function () use ($place, $user) {
+                // Before deleting it, so the request keeps its name
+                self::recordApplied($user, 'delete', $place, ['name' => $place->name]);
+                $place->remove();
+            });
 
             return response()->json([
                 'message' => 'Place deleted successfully',
@@ -239,8 +262,8 @@ class PlaceController extends Controller
             'user_id' => $user->id,
             'place_id' => $place->id,
             'action_type' => 'delete',
-            // Shown to the moderators in the requests list
-            'payload' => empty($data['reason']) ? null : ['reason' => $data['reason']],
+            // The reason is shown to the moderators; the name, to the author once the place is gone
+            'payload' => array_filter(['reason' => $data['reason'] ?? null, 'name' => $place->name]),
         ]);
 
         return response()->json([
