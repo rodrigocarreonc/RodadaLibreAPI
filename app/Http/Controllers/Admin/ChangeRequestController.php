@@ -61,6 +61,8 @@ class ChangeRequestController extends Controller
             if ($request->action_type === 'create') {
                 $place = Place::create([...collect($data)->except('photo_ids')->toArray(), 'user_id' => $request->user_id]);
                 $place->attachPhotos($data['photo_ids'] ?? []);
+                // So its author can open it from their contributions
+                $request->place_id = $place->id;
             } elseif ($request->action_type === 'update') {
                 Place::findOrFail($request->place_id)->applyChanges($data);
             } elseif ($request->action_type === 'delete') {

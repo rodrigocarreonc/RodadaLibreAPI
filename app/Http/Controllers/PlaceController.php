@@ -239,8 +239,8 @@ class PlaceController extends Controller
             'user_id' => $user->id,
             'place_id' => $place->id,
             'action_type' => 'delete',
-            // Shown to the moderators in the requests list
-            'payload' => empty($data['reason']) ? null : ['reason' => $data['reason']],
+            // The reason is shown to the moderators; the name, to the author once the place is gone
+            'payload' => array_filter(['reason' => $data['reason'] ?? null, 'name' => $place->name]),
         ]);
 
         return response()->json([

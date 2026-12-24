@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ChangeRequestController;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PlaceController;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('/places/{place}', [PlaceController::class, 'destroy']);
 
         Route::post('/photos/upload', [PhotoController::class, 'upload']);
+
+        Route::get('/contributions', [ContributionController::class, 'index']);
 
         Route::middleware(['role:admin|moderator'])->prefix('moderation')->group(function () {
             Route::get('/requests', [ChangeRequestController::class, 'index']);

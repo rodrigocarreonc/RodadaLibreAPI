@@ -187,7 +187,7 @@ class PlaceEditTest extends TestCase
             ->deleteJson("/api/v1/places/{$this->place->id}", ['reason' => 'Ya no existe'])
             ->assertStatus(202);
 
-        $this->assertSame(['reason' => 'Ya no existe'], ChangeRequest::first()->payload);
+        $this->assertSame(['reason' => 'Ya no existe', 'name' => 'Lugar'], ChangeRequest::first()->payload);
 
         $this->actingAs($this->user, 'api')
             ->deleteJson("/api/v1/places/{$this->place->id}", ['reason' => str_repeat('a', 501)])
