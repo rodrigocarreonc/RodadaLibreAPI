@@ -12,7 +12,7 @@ class ContributionController extends Controller
     {
         // shortcut: only the latest 100, paginate when users get that many
         $requests = ChangeRequest::where('user_id', auth()->id())
-            ->with('place')
+            ->with('place.category')
             ->latest()
             ->latest('id')
             ->limit(100)

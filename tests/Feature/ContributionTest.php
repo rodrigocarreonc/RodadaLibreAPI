@@ -55,7 +55,9 @@ class ContributionTest extends TestCase
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.action', 'delete')
             ->assertJsonPath('data.0.place_name', 'Parián')
+            ->assertJsonPath('data.0.type', 'station')
             ->assertJsonPath('data.1.action', 'create')
+            ->assertJsonPath('data.1.type', 'station')
             ->assertJsonPath('data.1.place_name', 'Lugar nuevo')
             ->assertJsonPath('data.1.status', 'pending')
             ->assertJsonPath('data.1.place_id', null);
