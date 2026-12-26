@@ -19,6 +19,12 @@ class ChangeRequest extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Who approved or rejected it. */
+    public function reviewer()
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
     public function place()
     {
         return $this->belongsTo(Place::class);

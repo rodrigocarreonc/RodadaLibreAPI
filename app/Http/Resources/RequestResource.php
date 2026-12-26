@@ -37,6 +37,11 @@ class RequestResource extends JsonResource
             'photos_to_add' => self::photos($this->payload['photo_ids'] ?? []),
             'photos_to_remove' => self::photos($this->payload['remove_photo_ids'] ?? []),
             'admin_comment' => $this->admin_comment,
+            // Only for admins, who see everyone's reviews. Null for older ones, which did not save it.
+            'reviewer' => $this->when(
+                $request->user()?->hasRole('admin') && $this->relationLoaded('reviewer'),
+                fn () => $this->reviewer?->only(['id', 'first_name', 'last_name'])
+            ),
             'created_at' => $this->created_at->toDateTimeString(),
         ];
     }

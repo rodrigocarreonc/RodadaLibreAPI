@@ -122,17 +122,29 @@ class ChangeRequestModerationTest extends TestCase
         $this->actingAs($this->admin, 'api')
             ->postJson("/api/v1/moderation/requests/{$rejected->id}/reject", ['admin_comment' => 'Duplicado'])
             ->assertOk();
-        // Reviewed by someone else: not among this admin's
-        $pending->replicate()->fill(['status' => 'approved', 'reviewed_by' => $this->user->id])->save();
+        Role::firstOrCreate(['name' => 'moderator', 'guard_name' => 'api']);
+        $moderator = User::factory()->create(['first_name' => 'Carlos']);
+        $moderator->assignRole('moderator');
+        $approved = $pending->replicate();
+        $approved->save();
+        $this->actingAs($moderator, 'api')->postJson("/api/v1/moderation/requests/{$approved->id}/approve")->assertOk();
 
         $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests')
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $pending->id);
 
+        // The admin sees everyone's reviews and who did each one
         $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests?status=reviewed')
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $approved->id)
+            ->assertJsonPath('data.0.reviewer.first_name', 'Carlos')
+            ->assertJsonPath('data.1.status', 'rejected')
+            ->assertJsonPath('data.1.admin_comment', 'Duplicado');
+
+        // A moderator only their own, without the reviewer
+        $this->actingAs($moderator, 'api')->getJson('/api/v1/moderation/requests?status=reviewed')
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $rejected->id)
-            ->assertJsonPath('data.0.status', 'rejected')
-            ->assertJsonPath('data.0.admin_comment', 'Duplicado');
+            ->assertJsonPath('data.0.id', $approved->id)
+            ->assertJsonMissingPath('data.0.reviewer');
 
         $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests?status=rejected')
             ->assertJsonCount(1, 'data');

@@ -21,10 +21,11 @@ class ChangeRequestController extends Controller
         $status = $request->query('status', 'pending');
 
         if ($status === 'reviewed') {
-            // The ones this moderator approved or rejected, latest first.
+            // Approved and rejected, latest first: an admin sees everyone's, a moderator only their own.
             // shortcut: only the latest 50, paginate when moderators need older ones
-            $query->where('reviewed_by', auth()->id())
+            $query->with('reviewer')
                 ->whereIn('status', ['approved', 'rejected'])
+                ->unless(auth()->user()->hasRole('admin'), fn ($q) => $q->where('reviewed_by', auth()->id()))
                 ->latest('updated_at')->latest('id')->limit(50);
         } else {
             // Oldest first, so the ones waiting longest come first
