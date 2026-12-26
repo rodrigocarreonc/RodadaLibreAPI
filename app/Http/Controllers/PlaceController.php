@@ -163,7 +163,8 @@ class PlaceController extends Controller
             }
 
             $user = auth()->user();
-            $isAdmin = $user->hasRole('admin');
+            // Moderators can do with places all an admin can; only roles are the admin's
+            $isAdmin = $user->hasAnyRole(['admin', 'moderator']);
 
             if (! $isAdmin && ! $place->user()->is($user)) {
                 return response()->json([
@@ -173,7 +174,7 @@ class PlaceController extends Controller
 
             $rules = Place::validations($place->id);
             if (! $isAdmin) {
-                // Only an admin can change the type of a place
+                // Only an admin or moderator can change the type of a place
                 $rules['category_id'] = ['required', Rule::in([$place->category_id])];
             }
             $data = $request->validate($rules, Place::messageErrors());

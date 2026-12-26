@@ -116,7 +116,7 @@ class Place extends Model
         return [
             'category_id.required' => 'Category is required.',
             'category_id.exists' => 'The selected category does not exist.',
-            'category_id.in' => 'Only an admin can change the type of a place.',
+            'category_id.in' => 'Only an admin or moderator can change the type of a place.',
 
             'name.required' => 'Name is required.',
             'name.string' => 'Name must be text.',
