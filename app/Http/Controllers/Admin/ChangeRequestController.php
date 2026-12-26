@@ -17,21 +17,23 @@ class ChangeRequestController extends Controller
      */
     public function index(Request $request)
     {
-        $changeRequests = ChangeRequest::where('status', 'pending')
-            ->with(['user', 'place'])
-            ->orderBy('created_at', 'asc')->get();
+        $query = ChangeRequest::with(['user', 'place']);
+        $status = $request->query('status', 'pending');
 
-        if ($request->has('status')) {
-            $status = $request->query('status');
-            $changeRequests = $changeRequests->where('status', $status)->values();
+        if ($status === 'reviewed') {
+            // Approved and rejected, latest first.
+            // shortcut: only the latest 50, paginate when moderators need older ones
+            $query->whereIn('status', ['approved', 'rejected'])->latest('updated_at')->latest('id')->limit(50);
+        } else {
+            // Oldest first, so the ones waiting longest come first
+            $query->where('status', $status)->orderBy('created_at')->orderBy('id');
         }
 
         if ($request->has('action')) {
-            $action = $request->query('action');
-            $changeRequests = $changeRequests->where('action_type', $action)->values();
+            $query->where('action_type', $request->query('action'));
         }
 
-        return RequestResource::collection($changeRequests);
+        return RequestResource::collection($query->get());
     }
 
     /**

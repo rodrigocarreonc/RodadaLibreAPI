@@ -114,6 +114,25 @@ class ChangeRequestModerationTest extends TestCase
         $this->assertDatabaseHas('places', ['name' => 'Lugar', 'user_id' => $this->user->id]);
     }
 
+    public function test_lists_pending_or_reviewed_requests(): void
+    {
+        $pending = $this->createRequest([]);
+        $rejected = $pending->replicate()->fill(['status' => 'rejected', 'admin_comment' => 'Duplicado']);
+        $rejected->save();
+
+        $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests')
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $pending->id);
+
+        $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests?status=reviewed')
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $rejected->id)
+            ->assertJsonPath('data.0.status', 'rejected')
+            ->assertJsonPath('data.0.admin_comment', 'Duplicado');
+
+        $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests?status=rejected')
+            ->assertJsonCount(1, 'data');
+    }
+
     public function test_reject_keeps_approved_photos(): void
     {
         Storage::fake('r2')->put('photos/a.jpg', 'image');
