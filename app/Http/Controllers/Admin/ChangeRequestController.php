@@ -21,9 +21,11 @@ class ChangeRequestController extends Controller
         $status = $request->query('status', 'pending');
 
         if ($status === 'reviewed') {
-            // Approved and rejected, latest first.
+            // The ones this moderator approved or rejected, latest first.
             // shortcut: only the latest 50, paginate when moderators need older ones
-            $query->whereIn('status', ['approved', 'rejected'])->latest('updated_at')->latest('id')->limit(50);
+            $query->where('reviewed_by', auth()->id())
+                ->whereIn('status', ['approved', 'rejected'])
+                ->latest('updated_at')->latest('id')->limit(50);
         } else {
             // Oldest first, so the ones waiting longest come first
             $query->where('status', $status)->orderBy('created_at')->orderBy('id');
@@ -71,7 +73,7 @@ class ChangeRequestController extends Controller
                 Place::findOrFail($request->place_id)->remove($request->id);
             }
 
-            $request->update(['status' => 'approved']);
+            $request->update(['status' => 'approved', 'reviewed_by' => auth()->id()]);
 
             return response()->json([
                 'message' => 'Change request approved and applied successfully',
@@ -108,6 +110,7 @@ class ChangeRequestController extends Controller
 
             $changeRequest->update([
                 'status' => 'rejected',
+                'reviewed_by' => auth()->id(),
                 // Shown to the request's author, so nothing when the moderator wrote nothing
                 'admin_comment' => $request->input('admin_comment'),
             ]);

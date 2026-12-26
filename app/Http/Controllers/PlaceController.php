@@ -125,6 +125,8 @@ class PlaceController extends Controller
     {
         ChangeRequest::create([
             'user_id' => $user->id,
+            // Applied by themselves, so it is also among the ones they reviewed
+            'reviewed_by' => $user->id,
             'place_id' => $place->id,
             'action_type' => $action,
             'payload' => $payload,

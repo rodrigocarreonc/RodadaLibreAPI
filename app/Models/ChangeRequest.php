@@ -8,7 +8,7 @@ class ChangeRequest extends Model
 {
     protected $table = 'change_requests';
 
-    protected $fillable = ['action_type', 'payload', 'status', 'admin_comment', 'user_id', 'place_id'];
+    protected $fillable = ['action_type', 'payload', 'status', 'admin_comment', 'user_id', 'reviewed_by', 'place_id'];
 
     protected $casts = [
         'payload' => 'array',

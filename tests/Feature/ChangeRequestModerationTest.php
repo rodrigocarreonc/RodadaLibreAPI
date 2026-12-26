@@ -117,8 +117,13 @@ class ChangeRequestModerationTest extends TestCase
     public function test_lists_pending_or_reviewed_requests(): void
     {
         $pending = $this->createRequest([]);
-        $rejected = $pending->replicate()->fill(['status' => 'rejected', 'admin_comment' => 'Duplicado']);
+        $rejected = $pending->replicate();
         $rejected->save();
+        $this->actingAs($this->admin, 'api')
+            ->postJson("/api/v1/moderation/requests/{$rejected->id}/reject", ['admin_comment' => 'Duplicado'])
+            ->assertOk();
+        // Reviewed by someone else: not among this admin's
+        $pending->replicate()->fill(['status' => 'approved', 'reviewed_by' => $this->user->id])->save();
 
         $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests')
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $pending->id);
