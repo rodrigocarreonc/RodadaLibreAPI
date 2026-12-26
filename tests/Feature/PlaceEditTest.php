@@ -153,7 +153,9 @@ class PlaceEditTest extends TestCase
         $request = ChangeRequest::first();
         $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests')
             ->assertJsonPath('data.0.photos_to_add.0.url', 'https://fotos.test/photos/new.jpg')
-            ->assertJsonPath('data.0.photos_to_remove.0.id', $removed->id);
+            ->assertJsonPath('data.0.photos_to_remove.0.id', $removed->id)
+            ->assertJsonPath('data.0.current.name', 'Lugar')
+            ->assertJsonPath('data.0.payload.name', 'Lugar editado');
 
         $this->actingAs($this->admin, 'api')->postJson("/api/v1/moderation/requests/{$request->id}/approve")->assertOk();
 
