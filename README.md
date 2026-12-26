@@ -34,7 +34,7 @@ graph TD
 
 **Upload First Strategy:** Decoupled image uploading to optimize UX on unstable mobile networks.
 
-**Soft Deletes:** Photos removed from a place are kept, with their file, so a removal by mistake can be restored.
+**Soft Deletes:** Deleted places and photos removed from a place are hidden, not erased, so a deletion by mistake can be restored.
 
 **Role-Based Access Control (RBAC):** Granular permission management using Spatie.
 

@@ -122,6 +122,17 @@ class PlaceEditTest extends TestCase
         $this->assertSame($other->id, $this->place->fresh()->category_id);
     }
 
+    public function test_a_moderator_edits_any_place_and_its_type(): void
+    {
+        Role::firstOrCreate(['name' => 'moderator', 'guard_name' => 'api']);
+        $moderator = User::factory()->create();
+        $moderator->assignRole('moderator');
+        $other = Category::create(['name' => 'Baño', 'slug' => 'restroom']);
+
+        $this->edit($moderator, ['category_id' => $other->id])->assertOk();
+        $this->assertSame($other->id, $this->place->fresh()->category_id);
+    }
+
     public function test_rejects_new_photos_of_another_user(): void
     {
         $theirs = $this->photo('photos/theirs.jpg', owner: $this->admin);
@@ -142,7 +153,9 @@ class PlaceEditTest extends TestCase
         $request = ChangeRequest::first();
         $this->actingAs($this->admin, 'api')->getJson('/api/v1/moderation/requests')
             ->assertJsonPath('data.0.photos_to_add.0.url', 'https://fotos.test/photos/new.jpg')
-            ->assertJsonPath('data.0.photos_to_remove.0.id', $removed->id);
+            ->assertJsonPath('data.0.photos_to_remove.0.id', $removed->id)
+            ->assertJsonPath('data.0.current.name', 'Lugar')
+            ->assertJsonPath('data.0.payload.name', 'Lugar editado');
 
         $this->actingAs($this->admin, 'api')->postJson("/api/v1/moderation/requests/{$request->id}/approve")->assertOk();
 

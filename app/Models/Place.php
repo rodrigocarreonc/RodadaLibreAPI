@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Validation\Rule;
 
 class Place extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'places';
 
     protected $fillable = [
@@ -27,8 +30,8 @@ class Place extends Model
     }
 
     /**
-     * Deletes the place. Its requests stay in their authors' contributions, and the pending ones
-     * are closed, except [exceptRequestId]: the request that deletes it.
+     * Deletes the place: soft, so it is hidden but can be restored with its photos. Its pending
+     * requests are closed, except [exceptRequestId]: the request that deletes it.
      */
     public function remove(?int $exceptRequestId = null): void
     {
@@ -113,7 +116,7 @@ class Place extends Model
         return [
             'category_id.required' => 'Category is required.',
             'category_id.exists' => 'The selected category does not exist.',
-            'category_id.in' => 'Only an admin can change the type of a place.',
+            'category_id.in' => 'Only an admin or moderator can change the type of a place.',
 
             'name.required' => 'Name is required.',
             'name.string' => 'Name must be text.',

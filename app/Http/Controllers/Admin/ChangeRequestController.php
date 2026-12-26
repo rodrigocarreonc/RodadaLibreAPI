@@ -17,21 +17,26 @@ class ChangeRequestController extends Controller
      */
     public function index(Request $request)
     {
-        $changeRequests = ChangeRequest::where('status', 'pending')
-            ->with(['user', 'place'])
-            ->orderBy('created_at', 'asc')->get();
+        $query = ChangeRequest::with(['user', 'place']);
+        $status = $request->query('status', 'pending');
 
-        if ($request->has('status')) {
-            $status = $request->query('status');
-            $changeRequests = $changeRequests->where('status', $status)->values();
+        if ($status === 'reviewed') {
+            // Approved and rejected, latest first: an admin sees everyone's, a moderator only their own.
+            // shortcut: only the latest 50, paginate when moderators need older ones
+            $query->with('reviewer')
+                ->whereIn('status', ['approved', 'rejected'])
+                ->unless(auth()->user()->hasRole('admin'), fn ($q) => $q->where('reviewed_by', auth()->id()))
+                ->latest('updated_at')->latest('id')->limit(50);
+        } else {
+            // Oldest first, so the ones waiting longest come first
+            $query->where('status', $status)->orderBy('created_at')->orderBy('id');
         }
 
         if ($request->has('action')) {
-            $action = $request->query('action');
-            $changeRequests = $changeRequests->where('action_type', $action)->values();
+            $query->where('action_type', $request->query('action'));
         }
 
-        return RequestResource::collection($changeRequests);
+        return RequestResource::collection($query->get());
     }
 
     /**
@@ -69,7 +74,7 @@ class ChangeRequestController extends Controller
                 Place::findOrFail($request->place_id)->remove($request->id);
             }
 
-            $request->update(['status' => 'approved']);
+            $request->update(['status' => 'approved', 'reviewed_by' => auth()->id()]);
 
             return response()->json([
                 'message' => 'Change request approved and applied successfully',
@@ -106,6 +111,7 @@ class ChangeRequestController extends Controller
 
             $changeRequest->update([
                 'status' => 'rejected',
+                'reviewed_by' => auth()->id(),
                 // Shown to the request's author, so nothing when the moderator wrote nothing
                 'admin_comment' => $request->input('admin_comment'),
             ]);
