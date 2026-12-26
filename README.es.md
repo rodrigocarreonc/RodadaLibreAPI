@@ -34,7 +34,7 @@ graph TD
 
 Upload First Strategy: Carga de imágenes desacoplada para optimizar la experiencia de usuario en redes móviles inestables.
 
-Soft Deletes: Las fotos que se quitan de un lugar se conservan, con su archivo, para poder restaurarlas si se quitaron por error.
+Soft Deletes: Los lugares eliminados y las fotos que se quitan de un lugar se ocultan en vez de borrarse, para poder restaurarlos si fue un error.
 
 Role-Based Access Control (RBAC): Gestión granular de permisos mediante Spatie.
 

@@ -20,8 +20,8 @@ class ContributionResource extends JsonResource
             'id' => $this->id,
             'action' => $this->action_type,
             'status' => $this->status,
-            // Null while a new place waits for review, and once the place is deleted
-            'place_id' => $this->place_id,
+            // Null while a new place waits for review, and once the place is deleted (hidden)
+            'place_id' => $this->place?->id,
             // New places, edits and reports carry the name; older requests only have their place's
             'place_name' => $this->payload['name'] ?? $this->place?->name,
             // The type it was proposed with; a report only has its place's, null once it is deleted

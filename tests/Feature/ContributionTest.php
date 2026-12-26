@@ -101,7 +101,8 @@ class ContributionTest extends TestCase
 
         $this->actingAs($this->admin, 'api')->postJson("/api/v1/moderation/requests/{$report->id}/approve")->assertOk();
 
-        $this->assertModelMissing($this->place);
+        // Hidden, not gone: it can be restored
+        $this->assertSoftDeleted($this->place);
         $this->assertSame('approved', $report->fresh()->status);
         $this->assertNull($report->fresh()->admin_comment);
         $this->assertSame('rejected', $other->fresh()->status);
@@ -145,6 +146,10 @@ class ContributionTest extends TestCase
         $this->actingAs($this->admin, 'api')->deleteJson("/api/v1/places/{$this->place->id}")->assertOk();
 
         $this->assertSame('rejected', $edit->fresh()->status);
-        $this->assertNull($edit->fresh()->place_id);
+        $this->assertSoftDeleted($this->place);
+        $this->getJson("/api/v1/places/{$this->place->id}")->assertNotFound();
+
+        $this->place->restore();
+        $this->getJson("/api/v1/places/{$this->place->id}")->assertOk();
     }
 }
